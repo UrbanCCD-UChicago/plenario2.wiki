@@ -29,10 +29,10 @@ Welcome to the plenario2 wiki!
 - restful json api for metadata management
 - rpc-ish json api with dsl for dataset search, exporting
 
-/controllers`: call `core.actions`  
-/views`: content negotiation
+`/controllers`: call `core.actions`  
+`/views`: content negotiation
 
-## web
+## /web
 
 - explore datasets
 - register users
@@ -41,14 +41,14 @@ Welcome to the plenario2 wiki!
 `/controllers`: call `core.actions`  
 `/views`: render html
 
-## admin
+## /admin
 
 - privileged admin interface for metadata, datasets, and jobs
 
 `/controllers`: call `core.actions` and provide extended business logic  
 `/views`: render html
 
-## etl manager
+## /etl_manager
 
 - configures the scheduler
 - runs etl tasks
@@ -56,7 +56,7 @@ Welcome to the plenario2 wiki!
 - upserts data
 - handles diffs on existing rows
 
-## export manager
+## /export_manager
 
 - runs tasks for exporting datasets and diffs to csv format
 - uploads exported files to s3

@@ -44,3 +44,15 @@ A trigger will be created for the dataset to parse either option upon creation. 
 The minimum requirement for a date field is a single field for the _year_ portion of a date. You are able to add values for the month, day, hour, minute and second values. If those values are not present, they will default to their minimum value: January 1st at Midnight (`year`-01-01 00:00:00). 
 
 Similar to the point trigger, as rows are added a date field will be appended with the parsed date.
+
+## ETL Jobs and Data Set Diffs
+
+ETL Jobs are used to track the ingest process of a dataset. They're pretty plain.
+
+As mentioned, datasets will now be idempotent. If an existing row in the database has a value change during a refresh, the difference will be stored so that users are able to roll back exports to a previously known state.
+
+For example, if we have a dataset that contains a column `outcome` for a given event with expected values _pending_, _under investigation_, _under improvement_ and _rectified_, we could assume that a historical entry will change with time as updates are made to the source. In order to provide stability to users, we need to provide a means for them to roll back changes in their exported data. The obvious exception to this is new data -- if your query is for the current month, you should expect new data: e.g. if it's November 2017 and your timerange of the query is from the first to the thirtieth it's reasonable to see changes as the month progresses. However, if your query is for November 2016 (which at the time of writing was a year ago), you would not expect changes to be made to the rows. If a change did happen, we have a system of disclosing those changes and providing the export of them so that you could _fix_ your latest export.
+
+## Export Jobs
+
+Export Jobs are similar ETL Jobs - they track the progress of requested export data for users. Again, very vanilla.

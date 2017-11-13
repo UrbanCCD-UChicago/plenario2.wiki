@@ -1,0 +1,1 @@
+The Plenario source code will include a `LICENSE` file with a license notification. The application is licensed under the Apache 2 license. More information about the license can be found at [https://www.apache.org/licenses/LICENSE-2.0.html](https://www.apache.org/licenses/LICENSE-2.0.html).

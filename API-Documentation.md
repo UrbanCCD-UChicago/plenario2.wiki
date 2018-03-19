@@ -14,6 +14,12 @@ or mutative actions must be done via the web application.
     - [Request/Response Examples](#requestresponse-examples)
   - [Request Parameters and Queries](#request-parameters-and-queries)
     - [Caveats](#caveats)
+- [The Search Endpoint](#search-endpoint)
+  - [Search URL](#search-url)
+  - [Search Parameters](#search-parameters)
+    - [Time Based Searches](#time-based-searches)
+    - [Geo-bound Searches](#geo-bound-searches)
+  - [Search Example](#search-example)
 
 ## What does the API need to provide?
 
@@ -301,7 +307,7 @@ queries to your URL:
 Noting that `%3A` is the escape code for `:` and `%20` to escape the `<space>`
 in `inspector id`.
 
-## Search Endpoint
+## The Search Endpoint
 
 The search endpoint allows users to specify a time range and/or a bounding
 box to find data sets.

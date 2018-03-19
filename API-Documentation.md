@@ -3,6 +3,18 @@
 The 2.0 version of the Plenario API is a **read only API**. Any additive
 or mutative actions must be done via the web application.
 
+## Contents
+
+- [What does the API need to provide?](#what-does-the-api-need-to-provide)
+- [What can I do with the API and what can I expect as a response?](#what-can-i-do-with-the-api-and-what-can-i-expect-as-a-response)
+  - [HTTP Version](#http-version)
+  - [HTTP Verbs](#http-verbs)
+  - [HTTP Request Headers](#http-request-headers)
+  - [Response Structure](#response-structure)
+    - [Request/Response Examples](#requestresponse-examples)
+  - [Request Parameters and Queries](#request-parameters-and-queries)
+    - [Caveats](#caveats)
+
 ## What does the API need to provide?
 
 - A search endpoint

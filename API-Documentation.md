@@ -22,7 +22,7 @@ or mutative actions must be done via the web application.
 - Data set detail endpoints
 - Specialized Array of Things specific endpoints
 
-We also will provide meta capabilities via `OPTIONS` request. See below.
+We also will provide meta capabilities via `OPTIONS` requests. See below.
 
 ## What can I do with the API and what can I expect as a response?
 
@@ -278,7 +278,7 @@ For example, if you had a bounding box of:
 You could compress and stringify it as
 
 ```json
-{"type":"Polygon","coordinates":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}
+"{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}"
 ```
 
 and then URL encode it as
@@ -300,3 +300,144 @@ queries to your URL:
 
 Noting that `%3A` is the escape code for `:` and `%20` to escape the `<space>`
 in `inspector id`.
+
+## Search Endpoint
+
+The search endpoint allows users to specify a time range and/or a bounding
+box to find data sets.
+
+### Search URL
+
+The search URL responds to `GET` requests at `/api/v2/search`. For example:
+
+```
+GET https://dev.plenar.io/api/v2/search?starts=blah&ends=blah&bbox=blah
+```
+
+### Search Parameters
+
+You can search by a starting time, a time range, a bounding box, or a
+combination of a bounding box and either a start time or time range.
+
+#### Time Based Searches
+
+To limit search results whose data falls within a specific time range, you have
+two options:
+
+1. specify `starts` and `ends`
+1. specify only `starts`, with an implicit `ends` being _now_
+
+Both options require an ISO 8601/IETF 3339 formatted date time string -- that
+is it must conform to the following:
+
+```
+YYYY-MM-DDThh:mm:ssZ
+```
+
+where:
+
+- `YYYY` is the four digit year,
+- `MM` is a zero-padded two digit month,
+- `DD` is a zero-padded two digit day,
+- `T` is a literal t used to divide the date from the time,
+- `hh` is a zero-padded two digit hour in 24 hour format
+  (e.g. _13_ for _1 PM_),
+- `mm` is a zero-padded two digit minute,
+- `ss` is a zero-padded two digit second, and
+- `Z` can either be a literal z or a fully extended timezone offset
+  (e.g. _+05:00_ for _Central Daylight Savings Time_ or _Eastern Standard Time_
+  given timezone changes).
+
+For example, the current time of writing this document is March 19th, 2018 at
+4:10 PM CDT. To express this in 8601 format, I would use:
+
+```
+2018-03-19T16:10:00+05:00
+```
+
+When added as parameter, be sure to URL encode it. The example above after
+encoding look like:
+
+```
+2018-03-19T16%3A10%3A00%2B05%3A00
+```
+
+**Beware** that any given bounds are inclusive of the dates given.
+
+#### Geo-bound Searches
+
+To limit search results whose data falls within a specific geometric shape, you
+must specify a bounding box. The bounding box must be a URL encoded
+GEOJSON or WKT string **Polygon**. All other values will result in errors.
+
+For example, if you had a bounding box of:
+
+```json
+{
+  "type": "Polygon",
+  "coordinates": [[
+    [1, 2],
+    [2, 2],
+    [2, 1],
+    [1, 1],
+    [1, 2]
+  ]]
+}
+```
+
+You could compress and stringify it as
+
+```json
+"{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}"
+```
+
+and then URL encode it as
+
+```
+%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
+```
+
+### Search Example
+
+Here is an example of a search request and response:
+
+```
+GET https://dev.plenar.io/api/v2/search/starts=2017-08-03T00%3A00%3A00Z&end=2017-12-23T59%3A59%3A59Z&bbox=%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
+```
+
+would produce:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/search/starts=2017-08-03T00%3A00%3A00Z&end=2017-12-23T59%3A59%3A59Z&bbox=%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D",
+    "previous": null,
+    "next": null,
+    "page_number": 1,
+    "page_size": 500,
+    "page_count": 1,
+    "queries": {
+      "starts": "2017-08-03T00:00:00Z",
+      "ends": "2017-12-23T59:59:59Z",
+      "bbox": {
+        "type": "Polygon",
+        "coordinates": [[
+          [1, 2],
+          [2, 2],
+          [2, 1],
+          [1, 1],
+          [1, 2]
+        ]]
+      }
+    },
+    "results_count": 12,
+    "data_size": 12,
+    "error_size": 0
+  },
+  "data": [
+    { ... },
+    { ... },
+    ...
+  ]
+}
+```

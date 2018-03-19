@@ -447,3 +447,70 @@ would produce:
   ]
 }
 ```
+
+## The Data Set List Endpoint
+
+If running a search is too targeted for your tastes and you'd like to
+thumb through our catalog, then you're in luck! Similar to paging through
+detail results (covered below), you can list out data sets and page through
+them.
+
+### Data Set List URL
+
+The data set list endpoint responds to `GET` requests at `/api/v2/data-sets`.
+
+### List Parameters
+
+You may specify ordering of data sets via the `order_by` parameter. Legal values
+for ordering are:
+
+- `id` (the default value)
+- `name`
+- `first_import`
+- `latest_import`
+- `next_import`
+
+Just as in the examples above, you specify the key and the direction as a URL
+encoded string:
+
+```
+/api/v2/data-sets?order_by=next_import%3Adesc
+```
+
+for `next_import:desc` or _next import in descending order_.
+
+### List Example
+
+Here is an example of data set list request and response:
+
+```
+GET https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10
+```
+
+would produce the result:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10&page=1",
+    "previous": null,
+    "next": "https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10&page=2",
+    "page_number": 1,
+    "page_size": 10,
+    "page_count": 4,
+    "queries": {
+      "order_by": {
+        "next_import": "desc"
+      }
+    },
+    "results_count": 38,
+    "data_size": 10,
+    "error_size": 0
+  },
+  "data": [
+    { ... },
+    { ... },
+    ...
+  ]
+}
+```

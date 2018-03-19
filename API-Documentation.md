@@ -1,0 +1,290 @@
+# Plenario API Version 2 Specification
+
+The 2.0 version of the Plenario API is a **read only API**. Any additive
+or mutative actions must be done via the web application.
+
+## What does the API need to provide?
+
+- A search endpoint
+- A data set list endpoint
+- Data set detail endpoints
+- Specialized Array of Things specific endpoints
+
+We also will provide meta capabilities via `OPTIONS` request. See below.
+
+## What can I do with the API and what can I expect as a response?
+
+### HTTP Version
+
+We currently support only HTTP/1.1.
+
+### HTTP Verbs
+
+We accept the following HTTP/1.1 verbs:
+
+- `GET` will be accepted as a request verb for getting resources
+- `HEAD` will be accepted as a request verb for getting the first
+  resource of a set
+- `OPTIONS` will be accepted as a request verb for getting metadata about
+  endpoints and resources
+
+All other request types will be rejected with `405 Method Not Allowed`.
+
+### HTTP Request Headers
+
+The following headers have provisional acceptance and support:
+
+- `Accept` declares the format of response data; currently we only
+  support responses in `application/json`
+- `Accept-Charset` asks for the format of response text; currently we only
+  support responses in `UTF-8`
+- `Accept-Language` asks for responses to be in a given language; currently
+  we only support `en-US`
+
+_Regarding response data format (Accept):_
+In the future we may support other response types (such as XML or YAML),
+although right now we do not have any specific plans to do so. It will be
+driven by demand from our clients.
+
+_Regarding response charsets (Accept-Charset):_
+In the future we may support other character encodings other than UTF-8.
+For the time being, there doesn't seem to be a compelling argument for anything
+else, but that doesn't mean that some day we may need to support UTF-16 for
+example.
+
+_Regarding response languages (Accept-Language):_
+In the future, we may add translation abilities for some internal aspects of
+the system: error messages would be the most likely first candidate. This
+will be largely driven through community support.
+
+### Response Structure
+
+There are three possible keys at the top level of the response document:
+
+- `meta`
+- `errors`
+- `data`
+
+`errors` and `data` are mutually exclusive: If the request errs, then all
+relevant error messages are returned as strings in an array under the
+`errors` key. If the request succeeds, the resources returned are objects
+within an array under the `data` key.
+
+`meta` contains meta information about the request. it's subfields are:
+
+- `current` is a self-referential link to the current response
+- `previous` is a link to the previous page of results; nullable
+- `next` is a link to next page of results; nullable
+- `page_number` is the page number of the results; nullable, but defaults to `1`
+  for list endpoints
+- `page_size` is the maximum number of resources contained in `data`; nullable,
+  but defaults to `500` for list endpoints
+- `page_count` is the number of pages of results; nullable, but given for list
+  endpoints
+- `queries` is an object that contains applied queries, filters and ordering
+  applied to the data set; nullable
+- `queries.timestamp_field` is used to designate the field used to time box
+  the results
+- `queries.max_timestamp` is the value used to cap timestamps
+- `results_count` is the total number of data results that can be paged through
+- `data_size` is the number of documents contained in `data`
+- `error_size` is the number of error messages contained in `errors`
+
+`queries.max_timestamp` and `queries.timestamp_field` are used to constrain
+results returned. They are necessary for reliably paginating results. Since data
+sets are continuously updated in the background, it's possible that while paging
+through a result set more documents can be added to the table, thus breaking the
+expected pagination. These values are easily abstracted away by using the
+_previous_ and _next_ links provided in the response meta.
+`queries.timestamp_field` has a designated default value supplied by the data
+set owner. This can be overrriden in the request using any other timestamp
+type field of the data set. `queries.max_timestamp` is the oldest timestamp
+found in the results of the first query of the data set.
+
+#### Request/Response Examples
+
+For example, let's say we make the following request:
+
+```
+GET https://dev.plenar.io/api/v2/data-sets/1
+```
+
+and it succeeds with the following body:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "previous": null,
+    "next": "https://dev.plenar.io/api/v2/data-sets/1?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "page_number": 1,
+    "page_size": 500,
+    "page_count": 2,
+    "queries": {
+      "timestamp_field": "timestamp",
+      "max_timestamp": "2018-01-01T12:23:34Z",
+      "order_by": {
+        "timestamp": "desc"
+      }
+    },
+    "results_count": 538,
+    "data_size": 500,
+    "error_size": 0
+  },
+  "data": [
+    { ... },
+    { ... },
+    ...
+  ]
+}
+```
+
+we could parse the response `data` and use the meta `next` link to get the
+next page of results:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "previous": "https://dev.plenar.io/api/v2/data-sets/1?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "next": null,
+    "page_number": 2,
+    "page_size": 500,
+    "page_count": 2,
+    "queries": {
+      "timestamp_field": "timestamp",
+      "max_timestamp": "2018-01-01T12:23:34Z",
+      "order_by": {
+        "timestamp": "desc"
+      }
+    },
+    "results_count": 538,
+    "data_size": 38,
+    "error_size": 0
+  },
+  "data": [
+    { ... },
+    { ... },
+    ...
+  ]
+}
+```
+
+and if for whatever reason we decided to try for page 3:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=3&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "previous": null,
+    "next": null,
+    "page_number": 3,
+    "page_size": 500,
+    "page_count": 2,
+    "queries": {
+      "timestamp_field": "timestamp",
+      "max_timestamp": "2018-01-01T12:23:34Z",
+      "order_by": {
+        "timestamp": "desc"
+      }
+    },
+    "results_count": 0,
+    "data_size": 0,
+    "error_size": 1
+  },
+  "errors": [
+    "the page you requested exceeds the maximum page number for this data set"
+  ]
+}
+```
+
+### Request Parameters and Queries
+
+The following parameters can, and should, be attached to detail endpoint
+requests:
+
+- `page_number` to specify which page of results should be returned
+- `page_size` to specify the maximum number of results to provide in a page
+- `timestamp_field` names the _timestamp_ field to use for boxing results
+- `max_timestamp` provides the upper limit of values for the timestamp field
+- `order_by` to specify ordering preference
+
+All of these can be omitted on an initial request and their default and/or
+computed values will be supplied in the `current` and `next` meta links.
+
+Additionally, you can provide these filters to narrow your results:
+
+- `time_range` to specify an explicit acceptable time range of results; applied
+  to the field named in `timestamp_field`
+- `point_field` is similar to _timestamp field_ in that is specifies a field to
+  be used when requesting data in a specific geometry; it has a default
+  designation for the data set provided by the data set owner
+- `bbox` to specify an explicit acceptable geometric shape that all results
+  must reside within; applied to the field named in `point_field`
+
+#### Caveats
+
+When `page_number` exceeds the maximum page number for a data set, given the
+size of the pages and the number of records in the database, it will return
+an error (as exemplified above).
+
+`page_size` has an implicit minimum value of 1 and a maximum value of 1000. If
+you request a page size outside these bounds the request will err.
+
+`timestamp_field` has a default value set by the data set owner. Other fields
+may exist that are _timestamps_ as well, and you can explicitly request to
+use those fields, but you should note that **those fields are not indexed**
+and could severely degrade the response time of your query.
+
+We compute `max_timestamp` typically on the first run of a query (when you would
+initially request the base detail endpoint). You should never override this
+value.
+
+`point_field` has a designated default value. Other fields may exist that are
+_GEOM_ types for the data set, and you can explicitly request to use those
+fields, but you should note that **those fields are not indexed** and could
+severely degrade the response time of your query.
+
+`bbox` must be a URL encoded GEOJSON or WKT string **Polygon**. All
+other values will result in errors.
+
+For example, if you had a bounding box of:
+
+```json
+{
+  "type": "Polygon",
+  "coordinates": [[
+    [1, 2],
+    [2, 2],
+    [2, 1],
+    [1, 1],
+    [1, 2]
+  ]]
+}
+```
+
+You could compress and stringify it as
+
+```json
+{"type":"Polygon","coordinates":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}
+```
+
+and then URL encode it as
+
+```
+%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
+```
+
+`order_by` is an array parameter (meaning it can be used multiple times). Its
+format should be `{field name}:{desc|asc}` and should be URL encoded.
+
+For example, if you wanted to order the results by _timestamp_ in descending
+order and by _inspector id_ in ascending order, you could add the following
+queries to your URL:
+
+```
+?order_by=timestamp%3Adesc&order_by=inspector%20id%3Aasc
+```
+
+Noting that `%3A` is the escape code for `:` and `%20` to escape the `<space>`
+in `inspector id`.

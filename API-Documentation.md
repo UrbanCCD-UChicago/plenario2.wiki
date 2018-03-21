@@ -20,6 +20,10 @@ or mutative actions must be done via the web application.
     - [Time Based Searches](#time-based-searches)
     - [Geo-bound Searches](#geo-bound-searches)
   - [Search Example](#search-example)
+- [The Data Set List Endpoint](#the-data-set-list-endpoint)
+  - [Data Set List URL](#data-set-list-url)
+  - [List Parameters](#list-parameters)
+  - [List Example](#list-example)
 
 ## What does the API need to provide?
 
@@ -124,7 +128,7 @@ found in the results of the first query of the data set.
 For example, let's say we make the following request:
 
 ```
-GET https://dev.plenar.io/api/v2/data-sets/1
+GET https://dev.plenar.io/api/v2/data-sets/some-slug
 ```
 
 and it succeeds with the following body:
@@ -132,9 +136,9 @@ and it succeeds with the following body:
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
     "previous": null,
-    "next": "https://dev.plenar.io/api/v2/data-sets/1?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "next": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
     "page_number": 1,
     "page_size": 500,
     "page_count": 2,
@@ -163,8 +167,8 @@ next page of results:
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "previous": "https://dev.plenar.io/api/v2/data-sets/1?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "previous": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
     "next": null,
     "page_number": 2,
     "page_size": 500,
@@ -193,7 +197,7 @@ and if for whatever reason we decided to try for page 3:
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/1?page_number=3&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
+    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=3&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
     "previous": null,
     "next": null,
     "page_number": 3,
@@ -461,8 +465,8 @@ The data set list endpoint responds to `GET` requests at `/api/v2/data-sets`.
 
 ### List Parameters
 
-You may specify ordering of data sets via the `order_by` parameter. Legal values
-for ordering are:
+You may specify ordering of data sets via the `order_by` parameter. Accepted
+values for ordering are:
 
 - `id` (the default value)
 - `name`
@@ -471,7 +475,7 @@ for ordering are:
 - `next_import`
 
 Just as in the examples above, you specify the key and the direction as a URL
-encoded string:
+encoded string (`:desc` or `:asc`):
 
 ```
 /api/v2/data-sets?order_by=next_import%3Adesc
@@ -514,3 +518,5 @@ would produce the result:
   ]
 }
 ```
+
+## Data Set Detail Endpoints

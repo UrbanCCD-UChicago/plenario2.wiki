@@ -520,3 +520,241 @@ would produce the result:
 ```
 
 ## Data Set Detail Endpoints
+
+Data set detail endpoints exist to extract information for individual data sets.
+Unlike _searching_ and _data set listing_, the endpoints give you the actual
+records of the data set, not the metadata about it.
+
+### Data Set Detail URL
+
+The data set detail endpoints are constructed as:
+
+```
+/api/v2/data-sets/{the slug value of the data set}
+```
+
+So, for example, if we have a data set named _Array of Things Chicago_, the
+slug value for the data set would be `array-of-things-chicago` and you would
+access its data at:
+
+```
+/api/v2/data-sets/array-of-things-chicago
+```
+
+Slugs and links to detail endpoints are given when you search or list data sets.
+
+### Data Set Detail Verbs
+
+The detail endpoints respond as follows:
+
+- `GET` executes a full query and list of the records to page through (more on
+  this below)
+- `HEAD` executes a query and returns the first record
+- `OPTIONS` provides rich metadata about the data set (more information below)
+
+### Data Set Detail GET Requests
+
+When you send a GET request to the detail endpoint of a data set, you will
+receive a response that contains metadata about the request and records in a
+`meta` key, and records in a `data` key.
+
+Records are returned as paginated results, defaulting to 500 per page. You can
+request a specific page size up to 1000 records at a time. The ordering of
+the results defaults to descending order based on the unique key(s) of the data
+set, but is also optionally available to be requested.
+
+You may also filter results based on time range and bounding box (see examples
+above for format).
+
+#### Detail GET Example
+
+In the following examples, let's say we have a data set named _Array of Things
+Chicago_ with a slug `array-of-things-chicago`; fields defined as
+
+| Field Name   | Postgres Type |
+| ------------ | ------------- |
+| node_id      | text          |
+| timestamp    | timestamptz   |
+| latitude     | float         |
+| longitude    | float         |
+| observations | jsonb         |
+
+We have a _virtual point field_ that combines `latitude` and `longitude` into a
+single, parseable geometric point; we have a unique key for the data set that
+targets the `node_id` and `timestamp` fields.
+
+Request:
+
+```
+GET https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago
+```
+
+Response:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=500&page-number=1&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
+    "previous": null,
+    "next": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=500&page-number=2&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
+    "page_number": 1,
+    "page_size": 500,
+    "page_count": 149,
+    "queries": {
+      "timestamp_field": "timestamp",
+      "max_timestamp": "2018-03-21T12:21:00Z",
+      "order_by": {
+        "node_id": "desc",
+        "timestamp": "desc"
+      }
+    },
+    "results_count": 74123,
+    "data_size": 500,
+    "error_size": 0
+  },
+  "data": [
+    { ... },
+    { ... },
+    ...
+  ]
+}
+```
+
+Like the list endpoint request, this applies a _timestamp field_ and _max
+timestamp_ to preserve result windows.
+
+#### Detail HEAD Example
+
+Using the same model as above, if we requested the same endpoint using the
+_HEAD_ verb we would get a similar result, although it would be truncated to
+only the first record of the data set:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=1&page_number=1&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
+    "previous": null,
+    "next": null,
+    "page_number": 1,
+    "page_size": 1,
+    "page_count": 1,
+    "queries": {
+      "timestamp_field": "timestamp",
+      "max_timestamp": "2018-03-21T12:21:00Z",
+      "order_by": {
+        "node_id": "desc",
+        "timestamp": "desc"
+      }
+    },
+    "results_count": 74123,
+    "data_size": 1,
+    "error_size": 0
+  },
+  "data": [
+    { ... }
+  ]
+}
+```
+
+#### Detail OPTIONS Example
+
+If we were to make an _OPTIONS_ request to the endpoint:
+
+```
+OPTIONS https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago
+```
+
+or
+
+```
+GET https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago/@describe
+```
+
+We would expect a response:
+
+```json
+{
+  "meta": {
+    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago/%40describe",
+    "previous": null,
+    "next": null,
+    "page_number": 1,
+    "page_size": 1,
+    "page_count": 1,
+    "queries": null,
+    "results_count": 1,
+    "data_size": 1,
+    "error_size": 0
+  },
+  "data": [{
+    "name": "Array of Things Chicago",
+    "slug": "array-of-things-chicago",
+    "owner": "Vince Forgione",
+    "description": "Observations made by the Array of Things Network in the Chicagoland region.",
+    "attribution": "Array of Things Project, Argonne National Laboratory, University of Chicago, City of Chicago",
+    "time_range": {
+      "lower": "2017-01-01T00:00:00Z",
+      "upper": "2018-03-21T12:21:00Z"
+    },
+    "bbox": {
+      "type": "Polygon",
+      "coordinates": [[
+        [1, 2],
+        [2, 2],
+        [2, 1],
+        [1, 1],
+        [1, 2]
+      ]]
+    },
+    "first_import": "2017-01-01T00:03:01Z",
+    "latest_import": "2018-03-21T12:23:02Z",
+    "next_import": "2018-03-21T12:28:02Z",
+    "refresh_rate": "minutes",
+    "refresh_interval": 5,
+    "record_count": 74123,
+    "fields": [
+      {
+        "name": "node_id",
+        "type": "text",
+        "description": "the node's unique identifier"
+      },
+      {
+        "name": "timestamp",
+        "type": "timestamptz",
+        "description": "the timestamp of the recorded observations"
+      },
+      {
+        "name": "latitude",
+        "type": "float",
+        "description": "the latitude component of the node's location"
+      },
+      {
+        "name": "longitude",
+        "type": "float",
+        "description": "the longitude component of the node's location"
+      },
+      {
+        "name": "observations",
+        "type": "jsonb",
+        "description": "the observations recorded by the node at the given timestamp"
+      }
+    ],
+    "virtual_dates": null,
+    "virtual_points": [
+      {
+        "name": "vpf_some long nonsensical string",
+        "latitude_field": "latitude",
+        "longitude_field": "longitude"
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uc_some long nonsensical string",
+        "fields": [
+          "node_id", "timestamp"
+        ]
+      }
+    ]
+  }]
+}
+```

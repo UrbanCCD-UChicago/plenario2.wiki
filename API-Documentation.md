@@ -24,6 +24,13 @@ or mutative actions must be done via the web application.
   - [Data Set List URL](#data-set-list-url)
   - [List Parameters](#list-parameters)
   - [List Example](#list-example)
+- [Data Set Detail Endpoints](#data-set-detail-endpoints)
+  - [Data Set Detail URL](#data-set-detail-url)
+  - [Data Set Detail Verbs](#data-set-detail-verbs)
+  - [Data Set Detail Requests](#data-set-detail-requests)
+    - [Detail GET Example](#detail-get-example)
+    - [Detail HEAD Example](#detail-head-example)
+    - [Detail OPTIONS Example](#detail-options-example)
 
 ## What does the API need to provide?
 
@@ -552,7 +559,7 @@ The detail endpoints respond as follows:
 - `HEAD` executes a query and returns the first record
 - `OPTIONS` provides rich metadata about the data set (more information below)
 
-### Data Set Detail GET Requests
+### Data Set Detail Requests
 
 When you send a GET request to the detail endpoint of a data set, you will
 receive a response that contains metadata about the request and records in a

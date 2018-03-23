@@ -1,5 +1,31 @@
 # Plenario Version 2 API Specification
 
+**Contents**
+
+- [What Does the API Provide?](#what-does-the-api-provide)
+- [What HTTP Specifics are Allowed?](#what-http-specifics-are-allowed)
+  - [HTTP Version](#http-version)
+  - [HTTP Verbs](#http-verbs)
+  - [HTTP Request Headers](#http-request-headers)
+- [Response Structure](#response-structure)
+  - [Request/Response Example](#requestresponse-example)
+- [List Endpoint](#list-endpoint)
+  - [List Endpoint URL](#list-endpoint-url)
+  - [GET and HEAD List Requests](#get-and-head-list-requests)
+    - [List Filters](#list-filters)
+    - [List Ordering](#list-ordering)
+  - [OPTIONS List Requests](#options-list-requests)
+- [Detail Endpoint](#detail-endpoint)
+  - [Detail Endpoint URL](#detail-endpoint-url)
+  - [GET and HEAD Detail Requests](#get-and-head-detail-requests)
+    - [Detail Filters](#detail-filters)
+  - [OPTIONS Detail Requests](#options-detail-requests)
+- [Array of Things Endpoint](#aot-endpoint)
+  - [AoT Endpoint URL](#aot-endpoint-url)
+  - [GET and HEAD AoT Requests](#get-and-head-aot-requests)
+    - [AoT Filters](#aot-filters)
+  - [OPTIONS AoT Requests](#options-aot-requests)
+
 ## What does the API Provide?
 
 The API provides the following read-only endpoints:
@@ -57,7 +83,7 @@ In the future, we may add translation abilities for some internal aspects of
 the system: error messages would be the most likely first candidate. This
 will be largely driven through community support.
 
-### Response Structure
+## Response Structure
 
 There are three possible keys at the top level of the response document:
 
@@ -99,7 +125,7 @@ within an array under the `data` key.
 `page_size`, `page_number` and `order_by` are the default minimum parameters
 used.
 
-#### Request/Response Example
+### Request/Response Example
 
 Let's assume we are sending a GET request to a detail endpoint on January 1st,
 2018 and it's 10:45 AM UTC (you'll see why I'm being so specific in a moment).

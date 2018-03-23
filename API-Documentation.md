@@ -1,47 +1,15 @@
-# Plenario API Version 2 Specification
+# Plenario Version 2 API Specification
 
-The 2.0 version of the Plenario API is a **read only API**. Any additive
-or mutative actions must be done via the web application.
+## What does the API Provide?
 
-## Contents
+The API provides the following read-only endpoints:
 
-- [What does the API need to provide?](#what-does-the-api-need-to-provide)
-- [What can I do with the API and what can I expect as a response?](#what-can-i-do-with-the-api-and-what-can-i-expect-as-a-response)
-  - [HTTP Version](#http-version)
-  - [HTTP Verbs](#http-verbs)
-  - [HTTP Request Headers](#http-request-headers)
-  - [Response Structure](#response-structure)
-    - [Request/Response Examples](#requestresponse-examples)
-  - [Request Parameters and Queries](#request-parameters-and-queries)
-    - [Caveats](#caveats)
-- [The Search Endpoint](#search-endpoint)
-  - [Search URL](#search-url)
-  - [Search Parameters](#search-parameters)
-    - [Time Based Searches](#time-based-searches)
-    - [Geo-bound Searches](#geo-bound-searches)
-  - [Search Example](#search-example)
-- [The Data Set List Endpoint](#the-data-set-list-endpoint)
-  - [Data Set List URL](#data-set-list-url)
-  - [List Parameters](#list-parameters)
-  - [List Example](#list-example)
-- [Data Set Detail Endpoints](#data-set-detail-endpoints)
-  - [Data Set Detail URL](#data-set-detail-url)
-  - [Data Set Detail Verbs](#data-set-detail-verbs)
-  - [Data Set Detail Requests](#data-set-detail-requests)
-    - [Detail GET Example](#detail-get-example)
-    - [Detail HEAD Example](#detail-head-example)
-    - [Detail OPTIONS Example](#detail-options-example)
+- A list endpoint for searching and paging through data set metadata,
+- A detail endpoint for paging through a specific data set's records,
+- And a specialized endpoint for paging through Array of Things data
 
-## What does the API need to provide?
 
-- A search endpoint
-- A data set list endpoint
-- Data set detail endpoints
-- Specialized Array of Things specific endpoints
-
-We also will provide meta capabilities via `OPTIONS` requests. See below.
-
-## What can I do with the API and what can I expect as a response?
+## What HTTP Specifics are Allowed?
 
 ### HTTP Version
 
@@ -52,8 +20,8 @@ We currently support only HTTP/1.1.
 We accept the following HTTP/1.1 verbs:
 
 - `GET` will be accepted as a request verb for getting resources
-- `HEAD` will be accepted as a request verb for getting the first
-  resource of a set
+- `HEAD` will be accepted as a request verb for getting resources and
+  truncating the results to the first data object
 - `OPTIONS` will be accepted as a request verb for getting metadata about
   endpoints and resources
 
@@ -71,17 +39,20 @@ The following headers have provisional acceptance and support:
   we only support `en-US`
 
 _Regarding response data format (Accept):_
+
 In the future we may support other response types (such as XML or YAML),
 although right now we do not have any specific plans to do so. It will be
 driven by demand from our clients.
 
 _Regarding response charsets (Accept-Charset):_
+
 In the future we may support other character encodings other than UTF-8.
 For the time being, there doesn't seem to be a compelling argument for anything
 else, but that doesn't mean that some day we may need to support UTF-16 for
 example.
 
 _Regarding response languages (Accept-Language):_
+
 In the future, we may add translation abilities for some internal aspects of
 the system: error messages would be the most likely first candidate. This
 will be largely driven through community support.
@@ -96,69 +67,77 @@ There are three possible keys at the top level of the response document:
 
 `errors` and `data` are mutually exclusive: If the request errs, then all
 relevant error messages are returned as strings in an array under the
-`errors` key. If the request succeeds, the resources returned are objects
+`errors` key. If the request succeeds, the resources are returned as objects
 within an array under the `data` key.
 
-`meta` contains meta information about the request. it's subfields are:
+`meta` contains meta information about the response. Its subfields are:
 
-- `current` is a self-referential link to the current response
-- `previous` is a link to the previous page of results; nullable
-- `next` is a link to next page of results; nullable
-- `page_number` is the page number of the results; nullable, but defaults to `1`
-  for list endpoints
-- `page_size` is the maximum number of resources contained in `data`; nullable,
-  but defaults to `500` for list endpoints
-- `page_count` is the number of pages of results; nullable, but given for list
-  endpoints
-- `queries` is an object that contains applied queries, filters and ordering
-  applied to the data set; nullable
-- `queries.timestamp_field` is used to designate the field used to time box
-  the results
-- `queries.max_timestamp` is the value used to cap timestamps
-- `results_count` is the total number of data results that can be paged through
-- `data_size` is the number of documents contained in `data`
-- `error_size` is the number of error messages contained in `errors`
-
-`queries.max_timestamp` and `queries.timestamp_field` are used to constrain
-results returned. They are necessary for reliably paginating results. Since data
-sets are continuously updated in the background, it's possible that while paging
-through a result set more documents can be added to the table, thus breaking the
-expected pagination. These values are easily abstracted away by using the
-_previous_ and _next_ links provided in the response meta.
-`queries.timestamp_field` has a designated default value supplied by the data
-set owner. This can be overrriden in the request using any other timestamp
-type field of the data set. `queries.max_timestamp` is the oldest timestamp
-found in the results of the first query of the data set.
-
-#### Request/Response Examples
-
-For example, let's say we make the following request:
-
-```
-GET https://dev.plenar.io/api/v2/data-sets/some-slug
+```json
+{
+  "links": {
+    "current": "a self-referential link",
+    "previous": "a link to the previous page of records",
+    "next": "a link to the next page of records"
+  },
+  "query_params": {
+    "page_size": "the maximum limit of records in a page",
+    "page_number": "the current page number",
+    "order_by": {
+      "field": "direction"
+    }
+  },
+  "counts": {
+    "total_pages": "the total number of pages of records",
+    "total_records": "the total number of records in all the pages",
+    "data": "the number of records in the data portion of the response",
+    "errors": "the number of errors in the errors portion of the response"
+  }
+}
 ```
 
-and it succeeds with the following body:
+**Note** that `query_params` will contain all parameters applied to the request.
+`page_size`, `page_number` and `order_by` are the default minimum parameters
+used.
+
+#### Request/Response Example
+
+Let's assume we are sending a GET request to a detail endpoint on January 1st,
+2018 and it's 10:45 AM UTC (you'll see why I'm being so specific in a moment).
+We want all the records in the data set and we have no particular ordering in
+mind. The simplest query we can make to get this started is:
+
+```
+GET /api/v2/data-sets/some-data-set
+```
+
+This basic request will use the default ordering, pagination and truncating
+provided by data set. Let's assume the data set has a unique key `id`. The
+default page size for the API is 500 records and requests without a specific
+`page_number` default to the first page.
+
+Our response would look like this:
 
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "previous": null,
-    "next": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "page_number": 1,
-    "page_size": 500,
-    "page_count": 2,
-    "queries": {
-      "timestamp_field": "timestamp",
-      "max_timestamp": "2018-01-01T12:23:34Z",
+    "links": {
+      "current": "/api/v2/data-sets/some-data-set?page_size=500&page_number=1&order_by=id%3Adesc",
+      "previous": null,
+      "next": "/api/v2/data-sets/some-data-set?page_size=500&page_number=2&order_by=id%3Adesc"
+    },
+    "query_params": {
+      "page_size": 500,
+      "page_number": 1,
       "order_by": {
-        "timestamp": "desc"
+        "id": "desc"
       }
     },
-    "results_count": 538,
-    "data_size": 500,
-    "error_size": 0
+    "counts": {
+      "total_pages": 21,
+      "total_records": 10032,
+      "data": 500,
+      "errors": null
+    }
   },
   "data": [
     { ... },
@@ -168,116 +147,50 @@ and it succeeds with the following body:
 }
 ```
 
-we could parse the response `data` and use the meta `next` link to get the
-next page of results:
+
+## List Endpoint
+
+The _List Endpoint_ of the API is where you will be able to search and page
+through metadata about the data sets available through the API.
+
+### List Endpoint URL
+
+The URL for the list endpoint is:
+
+```
+/api/v2/data-sets
+```
+
+### GET and HEAD List Requests
+
+Using the `GET` verb, you will receive all records that satisfy your query.
+
+Using the `HEAD` verb, the query will execute and the results will be truncated
+to the first record.
+
+#### List Filters
+
+| Name        | Type                    | Default | Example   |
+| ----------- | ----------------------- | ------- | --------- |
+| time_range  | URL Encoded JSON String | null    | See Below |
+| bbox        | URL Encoded JSON String | null    | See Below |
+
+**Example Time Range Object**
 
 ```json
 {
-  "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=2&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "previous": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=1&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "next": null,
-    "page_number": 2,
-    "page_size": 500,
-    "page_count": 2,
-    "queries": {
-      "timestamp_field": "timestamp",
-      "max_timestamp": "2018-01-01T12:23:34Z",
-      "order_by": {
-        "timestamp": "desc"
-      }
-    },
-    "results_count": 538,
-    "data_size": 38,
-    "error_size": 0
-  },
-  "data": [
-    { ... },
-    { ... },
-    ...
-  ]
+  "lower": "2017-01-01T00:00:00+00:00",
+  "upper": "2018-12-31T23:59:59+00:00"
 }
 ```
 
-and if for whatever reason we decided to try for page 3:
+as an encoded string:
 
-```json
-{
-  "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/some-slug?page_number=3&page_size=500&timestamp_field=timestamp&max_timestamp=2018-01-01T12:23:34Z&order_by=timestmap%3Adesc",
-    "previous": null,
-    "next": null,
-    "page_number": 3,
-    "page_size": 500,
-    "page_count": 2,
-    "queries": {
-      "timestamp_field": "timestamp",
-      "max_timestamp": "2018-01-01T12:23:34Z",
-      "order_by": {
-        "timestamp": "desc"
-      }
-    },
-    "results_count": 0,
-    "data_size": 0,
-    "error_size": 1
-  },
-  "errors": [
-    "the page you requested exceeds the maximum page number for this data set"
-  ]
-}
+```
+%7B%22lower%22%3A%222017-01-01T00%3A00%3A00%2B00%3A00%22%2C%22upper%22%3A%222018-12-31T23%3A59%3A59%2B00%3A00%22%7D
 ```
 
-### Request Parameters and Queries
-
-The following parameters can, and should, be attached to detail endpoint
-requests:
-
-- `page_number` to specify which page of results should be returned
-- `page_size` to specify the maximum number of results to provide in a page
-- `timestamp_field` names the _timestamp_ field to use for boxing results
-- `max_timestamp` provides the upper limit of values for the timestamp field
-- `order_by` to specify ordering preference
-
-All of these can be omitted on an initial request and their default and/or
-computed values will be supplied in the `current` and `next` meta links.
-
-Additionally, you can provide these filters to narrow your results:
-
-- `time_range` to specify an explicit acceptable time range of results; applied
-  to the field named in `timestamp_field`
-- `point_field` is similar to _timestamp field_ in that is specifies a field to
-  be used when requesting data in a specific geometry; it has a default
-  designation for the data set provided by the data set owner
-- `bbox` to specify an explicit acceptable geometric shape that all results
-  must reside within; applied to the field named in `point_field`
-
-#### Caveats
-
-When `page_number` exceeds the maximum page number for a data set, given the
-size of the pages and the number of records in the database, it will return
-an error (as exemplified above).
-
-`page_size` has an implicit minimum value of 1 and a maximum value of 1000. If
-you request a page size outside these bounds the request will err.
-
-`timestamp_field` has a default value set by the data set owner. Other fields
-may exist that are _timestamps_ as well, and you can explicitly request to
-use those fields, but you should note that **those fields are not indexed**
-and could severely degrade the response time of your query.
-
-We compute `max_timestamp` typically on the first run of a query (when you would
-initially request the base detail endpoint). You should never override this
-value.
-
-`point_field` has a designated default value. Other fields may exist that are
-_GEOM_ types for the data set, and you can explicitly request to use those
-fields, but you should note that **those fields are not indexed** and could
-severely degrade the response time of your query.
-
-`bbox` must be a URL encoded GEOJSON or WKT string **Polygon**. All
-other values will result in errors.
-
-For example, if you had a bounding box of:
+**Example BBox Object**
 
 ```json
 {
@@ -288,480 +201,500 @@ For example, if you had a bounding box of:
     [2, 1],
     [1, 1],
     [1, 2]
-  ]]
+  ]],
+  "srid": 4326
 }
 ```
 
-You could compress and stringify it as
-
-```json
-"{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}"
-```
-
-and then URL encode it as
+as an encoded string:
 
 ```
-%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
+%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%2C%22srid%22%3A4326%7D
 ```
 
-`order_by` is an array parameter (meaning it can be used multiple times). Its
-format should be `{field name}:{desc|asc}` and should be URL encoded.
+#### List Ordering
 
-For example, if you wanted to order the results by _timestamp_ in descending
-order and by _inspector id_ in ascending order, you could add the following
-queries to your URL:
+Ordering can be specified by using the `order_by` parameter. The default value
+for ordering is by the constraints of the data set is descending order. This
+can be overridden by specifying any field in the data set and a direction.
 
-```
-?order_by=timestamp%3Adesc&order_by=inspector%20id%3Aasc
-```
-
-Noting that `%3A` is the escape code for `:` and `%20` to escape the `<space>`
-in `inspector id`.
-
-## The Search Endpoint
-
-The search endpoint allows users to specify a time range and/or a bounding
-box to find data sets.
-
-### Search URL
-
-The search URL responds to `GET` requests at `/api/v2/search`. For example:
+For example, if a data set has a unique constraint applied to it as:
 
 ```
-GET https://dev.plenar.io/api/v2/search?starts=blah&ends=blah&bbox=blah
+(inspection_id, inspection_timestamp)
 ```
 
-### Search Parameters
+then the ordering applied to the data set would be (in SQL parlance):
 
-You can search by a starting time, a time range, a bounding box, or a
-combination of a bounding box and either a start time or time range.
-
-#### Time Based Searches
-
-To limit search results whose data falls within a specific time range, you have
-two options:
-
-1. specify `starts` and `ends`
-1. specify only `starts`, with an implicit `ends` being _now_
-
-Both options require an ISO 8601/IETF 3339 formatted date time string -- that
-is it must conform to the following:
-
-```
-YYYY-MM-DDThh:mm:ssZ
+```sql
+ORDER BY
+  inspection_id DESC,
+  inspection_timestamp DESC
 ```
 
-where:
-
-- `YYYY` is the four digit year,
-- `MM` is a zero-padded two digit month,
-- `DD` is a zero-padded two digit day,
-- `T` is a literal t used to divide the date from the time,
-- `hh` is a zero-padded two digit hour in 24 hour format
-  (e.g. _13_ for _1 PM_),
-- `mm` is a zero-padded two digit minute,
-- `ss` is a zero-padded two digit second, and
-- `Z` can either be a literal z or a fully extended timezone offset
-  (e.g. _+05:00_ for _Central Daylight Savings Time_ or _Eastern Standard Time_
-  given timezone changes).
-
-For example, the current time of writing this document is March 19th, 2018 at
-4:10 PM CDT. To express this in 8601 format, I would use:
+and the assumed parameter would be:
 
 ```
-2018-03-19T16:10:00+05:00
+order_by=inspection_id%3Adesc&order_by=inspection_timestamp%3Adesc
 ```
 
-When added as parameter, be sure to URL encode it. The example above after
-encoding look like:
+noting that the form expected is `value:direction` and that we need to URL
+encode the `:` as `%3A`.
+
+To override this using another field (let's just say only the timestamp) in
+ascending order, we would provide the following parameter to the URL:
 
 ```
-2018-03-19T16%3A10%3A00%2B05%3A00
+order_by=inspection_timestamp%3Aasc
 ```
 
-**Beware** that any given bounds are inclusive of the dates given.
+### OPTIONS List Requests
 
-#### Geo-bound Searches
-
-To limit search results whose data falls within a specific geometric shape, you
-must specify a bounding box. The bounding box must be a URL encoded
-GEOJSON or WKT string **Polygon**. All other values will result in errors.
-
-For example, if you had a bounding box of:
-
-```json
-{
-  "type": "Polygon",
-  "coordinates": [[
-    [1, 2],
-    [2, 2],
-    [2, 1],
-    [1, 1],
-    [1, 2]
-  ]]
-}
-```
-
-You could compress and stringify it as
-
-```json
-"{\"type\":\"Polygon\",\"coordinates\":[[[1,2],[2,2],[2,1],[1,1],[1,2]]]}"
-```
-
-and then URL encode it as
+Options requests can be made using the `OPTIONS` verb to the list endpoint,
+or alternatively using the `GET` verb and supplying a meta resource `@describe`
+to the end of the URL:
 
 ```
-%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
+GET /api/v2/data-sets/@describe
 ```
 
-### Search Example
+The reason for supporting the additional GET request with a meta resource is to
+make the API as accessible as possible -- while most API users will be just fine
+using proper verbs and programmatically accessing and processing the data, we
+also want to support less technically inclined users who typically only access
+Internet available resources through a web browser.
 
-Here is an example of a search request and response:
-
-```
-GET https://dev.plenar.io/api/v2/search/starts=2017-08-03T00%3A00%3A00Z&end=2017-12-23T59%3A59%3A59Z&bbox=%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D
-```
-
-would produce:
+The response to an OPTIONS request will be very similar to a GET or HEAD request
+in that you will receive a response object with a `meta` key and either a
+`data` or `errors` key:
 
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/search/starts=2017-08-03T00%3A00%3A00Z&end=2017-12-23T59%3A59%3A59Z&bbox=%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B1%2C2%5D%2C%5B2%2C2%5D%2C%5B2%2C1%5D%2C%5B1%2C1%5D%2C%5B1%2C2%5D%5D%5D%7D",
-    "previous": null,
-    "next": null,
-    "page_number": 1,
-    "page_size": 500,
-    "page_count": 1,
-    "queries": {
-      "starts": "2017-08-03T00:00:00Z",
-      "ends": "2017-12-23T59:59:59Z",
+    "links": {
+      "current": "/api/v2/data-sets/@describe",
+      "previous": null,
+      "next": null
+    },
+    "query_params": null,
+    "counts": {
+      "total_pages": 1,
+      "total_records": 1001,
+      "data": 1001,
+      "errors": null
+    }
+  },
+  "data": [
+    {
+      "name": "The Data Set's Name",
+      "slug": "the-data-set-slug",
+      "id": "the data set's unique identifier",
+      "link": "https://the.path/to/the/api/detail/endpoint/for/this/data/set",
+      "owner": "Some User",
+      "description": "A long form description of the data set",
+      "attribution": "Information about the source of the data set",
+      "source_url": "https://where.we/download/the/source/from",
+      "source_type": "csv or json or whatever",
+      "first_import": "an iso 8601 date time string",
+      "latest_import": "an iso 8601 date time string",
+      "next_import": "an iso 8601 date time string",
+      "time_range": {
+        "lower": "an iso 8601 date time string",
+        "upper": "an iso 8601 date time string"
+      },
       "bbox": {
         "type": "Polygon",
+        "srid": 4326,
         "coordinates": [[
-          [1, 2],
-          [2, 2],
-          [2, 1],
-          [1, 1],
-          [1, 2]
+          ["lats", "longs"]
         ]]
-      }
+      },
+      "fields": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "type": "the postgres type of the field",
+          "description": "what does the field contain"
+        }
+      ],
+      "virtual_dates": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "year_field": "the id of the field this references to get a value for year",
+          "month_field": "the id of the field this references to get a value for month",
+          "day_field": "the id of the field this references to get a value for day",
+          "hour_field": "the id of the field this references to get a value for hour",
+          "minute_field": "the id of the field this references to get a value for minute",
+          "second_field": "the id of the field this references to get a value for second",
+        }
+      ],
+      "virtual_points": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "lat_field": "the id of the field this references to get a value for a latitude component",
+          "lon_field": "the id of the field this references to get a value for a longitude component",
+          "loc_field": "the id of the field this references to get a value for a full location string",
+        }
+      ],
+      "unique_constraints": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "fields": [
+            "some singly unique field",
+            "or multiple fields that are unique together"
+          ]
+        }
+      ]
     },
-    "results_count": 12,
-    "data_size": 12,
-    "error_size": 0
-  },
-  "data": [
-    { ... },
     { ... },
     ...
   ]
 }
 ```
 
-## The Data Set List Endpoint
+**Note** that OPTIONS requests are never paginated.
 
-If running a search is too targeted for your tastes and you'd like to
-thumb through our catalog, then you're in luck! Similar to paging through
-detail results (covered below), you can list out data sets and page through
-them.
 
-### Data Set List URL
+## Detail Endpoint
 
-The data set list endpoint responds to `GET` requests at `/api/v2/data-sets`.
+The _Detail Endpoint_ of the API is where you can page through the records of
+a specific data set.
 
-### List Parameters
+### Detail Endpoint URL
 
-You may specify ordering of data sets via the `order_by` parameter. Accepted
-values for ordering are:
-
-- `id` (the default value)
-- `name`
-- `first_import`
-- `latest_import`
-- `next_import`
-
-Just as in the examples above, you specify the key and the direction as a URL
-encoded string (`:desc` or `:asc`):
+The URL for the detail endpoint is:
 
 ```
-/api/v2/data-sets?order_by=next_import%3Adesc
+/api/v2/data-sets/:slug
 ```
 
-for `next_import:desc` or _next import in descending order_.
+where `:slug` is a unique identifier of the data set (provided in its metadata).
+For example, if there is a data set named _Chicago Tree Trimming_ we could
+reasonably expect its slug to be _chicago-tree-trimming_ and make requests
+to `/api/v2/data-sets/chicago-tree-trimming`. Of course, we strongly recommend
+getting slugs and URLs from either the list endpoint or directly from the
+web app.
 
-### List Example
+### GET and HEAD Detail Requests
 
-Here is an example of data set list request and response:
+Note that all parameters applicable in the _List Endpoint_ section described
+above are applicable here as well.
+
+#### Detail Filters
+
+Any numeric field in the data set can be used as a filter.
+
+| Operand | Query Operand |
+| ------- | ------------- |
+| >       | gt            |
+| <       | lt            |
+| ==      | eq            |
+| >=      | ge            |
+| <=      | le            |
+
+The form expected is:
 
 ```
-GET https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10
+field=operand:value
 ```
 
-would produce the result:
+where `field` is the name of the field to filter on, `operand` is the associated
+value from the table above, and `value` is the filter value. **Note** that
+this needs to be URL encoded, just like everything else -- the `:` in the form
+is for clarification purposes.
+
+For example, if we wanted to filter our results to only include records whose
+`mold_count` field was greater than or equal to 80 we would use the following
+parameter:
+
+```
+mold_count=ge&3A80
+```
+
+### OPTIONS Detail Requests
+
+Options requests can be made using the `OPTIONS` verb to the detail endpoint,
+or alternatively using the `GET` verb and supplying a meta resource `@describe`
+to the end of the URL:
+
+```
+GET /api/v2/data-sets/:slug/@describe
+```
+
+The reason for supporting the additional GET request with a meta resource is to
+make the API as accessible as possible -- while most API users will be just fine
+using proper verbs and programmatically accessing and processing the data, we
+also want to support less technically inclined users who typically only access
+Internet available resources through a web browser.
+
+The response to an OPTIONS request will be very similar to a GET or HEAD request
+in that you will receive a response object with a `meta` key and either a
+`data` or `errors` key:
 
 ```json
 {
   "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10&page=1",
-    "previous": null,
-    "next": "https://dev.plenar.io/api/v2/data-sets?order_by=next_import%3Adesc&page_size=10&page=2",
-    "page_number": 1,
-    "page_size": 10,
-    "page_count": 4,
-    "queries": {
-      "order_by": {
-        "next_import": "desc"
-      }
+    "links": {
+      "current": "/api/v2/data-sets/@describe",
+      "previous": null,
+      "next": null
     },
-    "results_count": 38,
-    "data_size": 10,
-    "error_size": 0
+    "query_params": null,
+    "counts": {
+      "total_pages": 1,
+      "total_records": 1,
+      "data": 1,
+      "errors": null
+    }
   },
   "data": [
-    { ... },
+    {
+      "name": "The Data Set's Name",
+      "slug": "the-data-set-slug",
+      "id": "the data set's unique identifier",
+      "link": "https://the.path/to/the/api/detail/endpoint/for/this/data/set",
+      "owner": "Some User",
+      "description": "A long form description of the data set",
+      "attribution": "Information about the source of the data set",
+      "source_url": "https://where.we/download/the/source/from",
+      "source_type": "csv or json or whatever",
+      "first_import": "an iso 8601 date time string",
+      "latest_import": "an iso 8601 date time string",
+      "next_import": "an iso 8601 date time string",
+      "time_range": {
+        "lower": "an iso 8601 date time string",
+        "upper": "an iso 8601 date time string"
+      },
+      "bbox": {
+        "type": "Polygon",
+        "srid": 4326,
+        "coordinates": [[
+          ["lats", "longs"]
+        ]]
+      },
+      "fields": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "type": "the postgres type of the field",
+          "description": "what does the field contain"
+        }
+      ],
+      "virtual_dates": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "year_field": "the id of the field this references to get a value for year",
+          "month_field": "the id of the field this references to get a value for month",
+          "day_field": "the id of the field this references to get a value for day",
+          "hour_field": "the id of the field this references to get a value for hour",
+          "minute_field": "the id of the field this references to get a value for minute",
+          "second_field": "the id of the field this references to get a value for second",
+        }
+      ],
+      "virtual_points": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "lat_field": "the id of the field this references to get a value for a latitude component",
+          "lon_field": "the id of the field this references to get a value for a longitude component",
+          "loc_field": "the id of the field this references to get a value for a full location string",
+        }
+      ],
+      "unique_constraints": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "fields": [
+            "some singly unique field",
+            "or multiple fields that are unique together"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+
+## AoT Endpoint
+
+The _AoT Endpoint_ of the API is where you can isolate data sets and records
+specific to the Array of Things project. AoT data sets have special attributes
+associated with them so that we can exposed a more robust and powerful API.
+
+### AoT Endpoint URL
+
+the URL for AoT endpoint is:
+
+```
+/api/v2/aot
+```
+
+### GET and HEAD AoT Requests
+
+Note that all parameters applicable in the _List Endpoint_ and _Detail Endpoint_
+sections described above are applicable here as well.
+
+#### AoT Filters
+
+Data sets associated with Array of Things have special additional metadata
+attached to them, and their data sets are relatively uniform. We can filter
+results using the following:
+
+| Key               | What it filters       |
+| ----------------- | --------------------- |
+| network           | Network name          |
+| node              | Node identifier       |
+| sensor            | Sensor name           |
+| observation_type  | Observation key name  |
+
+**Additional Information and Caveats**
+
+Array of Things (AoT) is a generic name for devices that make environmental
+observations and report those observations back to the central AoT repo. These
+devices are known as _nodes_ and those nodes are roughly arranged by
+_networks_. Networks are typically geographic areas -- city or region names.
+Each node contains multiple _sensors_ that collect _observations_. The
+sensors are uniquely identified by their manufactured serial (think Universal
+Product Codes or UPCs). The observations are the simple name for the measurement
+being taken -- e.g. temperature or humidity or barometric pressure. Observations
+do not need to be, and in fact are not, unique to each sensor board -- for
+example there are at least 3 boards that record temperature. Those readings
+aren't necessarily the ambient temperature however -- you are encouraged to
+read the documentation provided by the AoT team to learn what each
+sensor/observation pair is actually measuring.
+
+It is also important to note that not every node has the exact same sensor
+configuration. AoT is an on-going, experimental scientific initiative and the
+sensors deployed change over time and by demand of operating partners.
+
+Furthermore, we must also note that an individual node may not report all of
+its sensors' observations every single beat. This can be due to several factors
+not limited to: the sensor erred, the network erred, the reported observation
+exceeded a tolerance heuristic (we don't want to report that it's 900°C
+outside), etc.
+
+### OPTIONS AoT Requests
+
+Options requests can be made using the `OPTIONS` verb to the AoT endpoint,
+or alternatively using the `GET` verb and supplying a meta resource `@describe`
+to the end of the URL:
+
+```
+GET /api/v2/aot/@describe
+```
+
+The reason for supporting the additional GET request with a meta resource is to
+make the API as accessible as possible -- while most API users will be just fine
+using proper verbs and programmatically accessing and processing the data, we
+also want to support less technically inclined users who typically only access
+Internet available resources through a web browser.
+
+The response to an OPTIONS request will be very similar to a GET or HEAD request
+in that you will receive a response object with a `meta` key and either a
+`data` or `errors` key:
+
+```json
+{
+  "meta": {
+    "links": {
+      "current": "/api/v2/data-sets/@describe",
+      "previous": null,
+      "next": null
+    },
+    "query_params": null,
+    "counts": {
+      "total_pages": 1,
+      "total_records": 1001,
+      "data": 1001,
+      "errors": null
+    }
+  },
+  "data": [
+    {
+      "name": "The Data Set's Name",
+      "slug": "the-data-set-slug",
+      "id": "the data set's unique identifier",
+      "link": "https://the.path/to/the/api/detail/endpoint/for/this/data/set",
+      "owner": "Some User",
+      "description": "A long form description of the data set",
+      "attribution": "Information about the source of the data set",
+      "source_url": "https://where.we/download/the/source/from",
+      "source_type": "csv or json or whatever",
+      "first_import": "an iso 8601 date time string",
+      "latest_import": "an iso 8601 date time string",
+      "next_import": "an iso 8601 date time string",
+      "time_range": {
+        "lower": "an iso 8601 date time string",
+        "upper": "an iso 8601 date time string"
+      },
+      "bbox": {
+        "type": "Polygon",
+        "srid": 4326,
+        "coordinates": [[
+          ["lats", "longs"]
+        ]]
+      },
+      "fields": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "type": "the postgres type of the field",
+          "description": "what does the field contain"
+        }
+      ],
+      "virtual_dates": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "year_field": "the id of the field this references to get a value for year",
+          "month_field": "the id of the field this references to get a value for month",
+          "day_field": "the id of the field this references to get a value for day",
+          "hour_field": "the id of the field this references to get a value for hour",
+          "minute_field": "the id of the field this references to get a value for minute",
+          "second_field": "the id of the field this references to get a value for second",
+        }
+      ],
+      "virtual_points": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "lat_field": "the id of the field this references to get a value for a latitude component",
+          "lon_field": "the id of the field this references to get a value for a longitude component",
+          "loc_field": "the id of the field this references to get a value for a full location string",
+        }
+      ],
+      "unique_constraints": [
+        {
+          "id": "the field's unique identifier",
+          "name": "the name of the field",
+          "fields": [
+            "some singly unique field",
+            "or multiple fields that are unique together"
+          ]
+        }
+      ],
+      "network": "some geographically important name",
+      "nodes": [
+        {
+          "id": "the node's unique identifier",
+          "sensors": [
+            {
+              "id": "the sensor's unique identifier",
+              "observation_types": [
+                "a", "list", "of", "observation", "types", "for", "this", "sensor"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     { ... },
     ...
   ]
-}
-```
-
-## Data Set Detail Endpoints
-
-Data set detail endpoints exist to extract information for individual data sets.
-Unlike _searching_ and _data set listing_, the endpoints give you the actual
-records of the data set, not the metadata about it.
-
-### Data Set Detail URL
-
-The data set detail endpoints are constructed as:
-
-```
-/api/v2/data-sets/{the slug value of the data set}
-```
-
-So, for example, if we have a data set named _Array of Things Chicago_, the
-slug value for the data set would be `array-of-things-chicago` and you would
-access its data at:
-
-```
-/api/v2/data-sets/array-of-things-chicago
-```
-
-Slugs and links to detail endpoints are given when you search or list data sets.
-
-### Data Set Detail Verbs
-
-The detail endpoints respond as follows:
-
-- `GET` executes a full query and list of the records to page through (more on
-  this below)
-- `HEAD` executes a query and returns the first record
-- `OPTIONS` provides rich metadata about the data set (more information below)
-
-### Data Set Detail Requests
-
-When you send a GET request to the detail endpoint of a data set, you will
-receive a response that contains metadata about the request and records in a
-`meta` key, and records in a `data` key.
-
-Records are returned as paginated results, defaulting to 500 per page. You can
-request a specific page size up to 1000 records at a time. The ordering of
-the results defaults to descending order based on the unique key(s) of the data
-set, but is also optionally available to be requested.
-
-You may also filter results based on time range and bounding box (see examples
-above for format).
-
-#### Detail GET Example
-
-In the following examples, let's say we have a data set named _Array of Things
-Chicago_ with a slug `array-of-things-chicago`; fields defined as
-
-| Field Name   | Postgres Type |
-| ------------ | ------------- |
-| node_id      | text          |
-| timestamp    | timestamptz   |
-| latitude     | float         |
-| longitude    | float         |
-| observations | jsonb         |
-
-We have a _virtual point field_ that combines `latitude` and `longitude` into a
-single, parseable geometric point; we have a unique key for the data set that
-targets the `node_id` and `timestamp` fields.
-
-Request:
-
-```
-GET https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago
-```
-
-Response:
-
-```json
-{
-  "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=500&page-number=1&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
-    "previous": null,
-    "next": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=500&page-number=2&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
-    "page_number": 1,
-    "page_size": 500,
-    "page_count": 149,
-    "queries": {
-      "timestamp_field": "timestamp",
-      "max_timestamp": "2018-03-21T12:21:00Z",
-      "order_by": {
-        "node_id": "desc",
-        "timestamp": "desc"
-      }
-    },
-    "results_count": 74123,
-    "data_size": 500,
-    "error_size": 0
-  },
-  "data": [
-    { ... },
-    { ... },
-    ...
-  ]
-}
-```
-
-Like the list endpoint request, this applies a _timestamp field_ and _max
-timestamp_ to preserve result windows.
-
-#### Detail HEAD Example
-
-Using the same model as above, if we requested the same endpoint using the
-_HEAD_ verb we would get a similar result, although it would be truncated to
-only the first record of the data set:
-
-```json
-{
-  "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago?page_size=1&page_number=1&order_by=node_id%3Adesc&order_by=%3Adesc&timestamp_field=timestamp&max_timestamp=2018-03-21T12%3A21%3A00Z",
-    "previous": null,
-    "next": null,
-    "page_number": 1,
-    "page_size": 1,
-    "page_count": 1,
-    "queries": {
-      "timestamp_field": "timestamp",
-      "max_timestamp": "2018-03-21T12:21:00Z",
-      "order_by": {
-        "node_id": "desc",
-        "timestamp": "desc"
-      }
-    },
-    "results_count": 74123,
-    "data_size": 1,
-    "error_size": 0
-  },
-  "data": [
-    { ... }
-  ]
-}
-```
-
-#### Detail OPTIONS Example
-
-If we were to make an _OPTIONS_ request to the endpoint:
-
-```
-OPTIONS https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago
-```
-
-or
-
-```
-GET https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago/@describe
-```
-
-We would expect a response:
-
-```json
-{
-  "meta": {
-    "current": "https://dev.plenar.io/api/v2/data-sets/array-of-things-chicago/%40describe",
-    "previous": null,
-    "next": null,
-    "page_number": 1,
-    "page_size": 1,
-    "page_count": 1,
-    "queries": null,
-    "results_count": 1,
-    "data_size": 1,
-    "error_size": 0
-  },
-  "data": [{
-    "name": "Array of Things Chicago",
-    "slug": "array-of-things-chicago",
-    "owner": "Vince Forgione",
-    "description": "Observations made by the Array of Things Network in the Chicagoland region.",
-    "attribution": "Array of Things Project, Argonne National Laboratory, University of Chicago, City of Chicago",
-    "time_range": {
-      "lower": "2017-01-01T00:00:00Z",
-      "upper": "2018-03-21T12:21:00Z"
-    },
-    "bbox": {
-      "type": "Polygon",
-      "coordinates": [[
-        [1, 2],
-        [2, 2],
-        [2, 1],
-        [1, 1],
-        [1, 2]
-      ]]
-    },
-    "first_import": "2017-01-01T00:03:01Z",
-    "latest_import": "2018-03-21T12:23:02Z",
-    "next_import": "2018-03-21T12:28:02Z",
-    "refresh_rate": "minutes",
-    "refresh_interval": 5,
-    "record_count": 74123,
-    "fields": [
-      {
-        "name": "node_id",
-        "type": "text",
-        "description": "the node's unique identifier"
-      },
-      {
-        "name": "timestamp",
-        "type": "timestamptz",
-        "description": "the timestamp of the recorded observations"
-      },
-      {
-        "name": "latitude",
-        "type": "float",
-        "description": "the latitude component of the node's location"
-      },
-      {
-        "name": "longitude",
-        "type": "float",
-        "description": "the longitude component of the node's location"
-      },
-      {
-        "name": "observations",
-        "type": "jsonb",
-        "description": "the observations recorded by the node at the given timestamp"
-      }
-    ],
-    "virtual_dates": null,
-    "virtual_points": [
-      {
-        "name": "vpf_some long nonsensical string",
-        "latitude_field": "latitude",
-        "longitude_field": "longitude"
-      }
-    ],
-    "unique_constraints": [
-      {
-        "name": "uc_some long nonsensical string",
-        "fields": [
-          "node_id", "timestamp"
-        ]
-      }
-    ]
-  }]
 }
 ```

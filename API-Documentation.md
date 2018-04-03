@@ -11,10 +11,11 @@
   - [Request/Response Example](#requestresponse-example)
 - [List Endpoint](#list-endpoint)
   - [List Endpoint URL](#list-endpoint-url)
-  - [GET and HEAD List Requests](#get-and-head-list-requests)
+  - [GET List Requests](#get-and-head-list-requests)
     - [List Filters](#list-filters)
     - [List Ordering](#list-ordering)
-  - [OPTIONS List Requests](#options-list-requests)
+  - [Truncated List Requests](#truncated-list-requests)
+  - [Detailed List Requests](#detailed-list-requests)
 - [Detail Endpoint](#detail-endpoint)
   - [Detail Endpoint URL](#detail-endpoint-url)
   - [GET and HEAD Detail Requests](#get-and-head-detail-requests)
@@ -187,12 +188,9 @@ The URL for the list endpoint is:
 /api/v2/data-sets
 ```
 
-### GET and HEAD List Requests
+### GET List Requests
 
 Using the `GET` verb, you will receive all records that satisfy your query.
-
-Using the `HEAD` verb, the query will execute and the results will be truncated
-to the first record.
 
 #### List Filters
 
@@ -274,25 +272,72 @@ ascending order, we would provide the following parameter to the URL:
 order_by=inspection_timestamp%3Aasc
 ```
 
-### OPTIONS List Requests
+### Truncated List Requests
 
-Options requests can be made using the `OPTIONS` verb to the list endpoint,
-or alternatively using the `GET` verb and supplying a meta resource `@describe`
-to the end of the URL:
+You can truncate the results of a query to the first object by appending the `@head` decorator
+to the end of the list url:
+
+```
+GET /api/v2/data-sets/@head
+```
+
+```json
+{
+  "meta": {
+    "links": {
+      "current": "/api/v2/data-sets/@head",
+      "previous": null,
+      "next": null
+    },
+    "query_params": null,
+    "counts": {
+      "total_pages": 1,
+      "total_records": 1,
+      "data": 1,
+      "errors": null
+    }
+  },
+  "data": {
+    "name": "The Data Set's Name",
+    "slug": "the-data-set-slug",
+    "id": "the data set's unique identifier",
+    "link": "https://the.path/to/the/api/detail/endpoint/for/this/data/set",
+    "owner": "Some User",
+    "description": "A long form description of the data set",
+    "attribution": "Information about the source of the data set",
+    "source_url": "https://where.we/download/the/source/from",
+    "source_type": "csv or json or whatever",
+    "first_import": "an iso 8601 date time string",
+    "latest_import": "an iso 8601 date time string",
+    "next_import": "an iso 8601 date time string",
+    "time_range": {
+      "lower": "an iso 8601 date time string",
+      "upper": "an iso 8601 date time string"
+    },
+    "bbox": {
+      "type": "Polygon",
+      "srid": 4326,
+      "coordinates": [[
+        ["lats", "longs"]
+      ]]
+    }
+  }
+}
+```
+
+### Detailed List Requests
+
+Detailed requests can be made by appending the `@describe` decorator to the end of the
+list url:
 
 ```
 GET /api/v2/data-sets/@describe
 ```
 
-The reason for supporting the additional GET request with a meta resource is to
-make the API as accessible as possible -- while most API users will be just fine
-using proper verbs and programmatically accessing and processing the data, we
-also want to support less technically inclined users who typically only access
-Internet available resources through a web browser.
-
-The response to an OPTIONS request will be very similar to a GET or HEAD request
-in that you will receive a response object with a `meta` key and either a
-`data` or `errors` key:
+The difference between this and a regular request is that the all of the information returned will be
+fully expanded. This provides users with the choice between making lightweight requests that provides
+a high level overview of each data object, and heavyweight requests that detail all of the nitty
+gritty abstracted fields, database associations, and unique constraints.
 
 ```json
 {
@@ -380,9 +425,6 @@ in that you will receive a response object with a `meta` key and either a
   ]
 }
 ```
-
-**Note** that OPTIONS requests are never paginated.
-
 
 ## Detail Endpoint
 

@@ -1,7 +1,8 @@
 [Home](https://github.com/UrbanCCD-UChicago/plenario2/wiki)
 
 **General Information**  
-[API Documentation](https://dev.plenar.io/api/v2)  
+[API Documentation](https://plenario.docs.apiary.io/#)  
+[Development Kanban](https://github.com/orgs/UrbanCCD-UChicago/projects/2)
 
 **Contact Information**  
 [General Contact Info](https://github.com/UrbanCCD-UChicago/plenario2/wiki/Contact-Us)  
